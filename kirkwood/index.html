@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kirkwood Ave Terrain Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a survey sheet. Full-height 3D view, with a narrow legend column
+   (title block, controls, dimensions) like the margin of a topographic map. */
+:root {
+  --paper: #eef0ea;
+  --panel: #f8f9f5;
+  --ink: #1d2a26;
+  --ink-soft: #5a6b64;
+  --rule: #c9d0c6;
+  --accent: #c2410c;          /* survey-line orange, also the property line */
+  --canvas: #dfe4dc;
+  --font-display: "Archivo Narrow", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #151b19; --panel: #1b2321; --ink: #e4e9e3; --ink-soft: #94a39c;
+    --rule: #33403b; --accent: #f08a4b; --canvas: #101514; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #151b19; --panel: #1b2321; --ink: #e4e9e3; --ink-soft: #94a39c;
+  --rule: #33403b; --accent: #f08a4b; --canvas: #101514; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  display: flex;
+}
+#stage { flex: 1 1 auto; min-width: 0; position: relative; background: var(--canvas); }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+#status {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; color: var(--ink-soft); pointer-events: none;
+}
+#hint {
+  position: absolute; left: 16px; bottom: 12px; color: var(--ink-soft);
+  font-size: 12px; pointer-events: none;
+}
+#north {
+  position: absolute; right: 16px; top: 16px; width: 44px; height: 44px; color: var(--ink);
+}
+aside {
+  flex: 0 0 288px; background: var(--panel); border-left: 1px solid var(--rule);
+  padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto;
+}
+h1 {
+  font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.1;
+  margin: 0; text-wrap: balance; letter-spacing: 0.01em;
+}
+.sub { color: var(--ink-soft); margin: 6px 0 0; }
+h2 {
+  font-family: var(--font-display); font-weight: 500; font-size: 13px; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--ink-soft); margin: 0 0 8px;
+  padding-bottom: 5px; border-bottom: 1px solid var(--rule);
+}
+section { display: flex; flex-direction: column; }
+.group { display: flex; flex-direction: column; gap: 12px; }
+.label { font-size: 12px; color: var(--ink-soft); margin-bottom: 5px; }
+.seg { display: flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button {
+  flex: 1; border: 0; border-left: 1px solid var(--rule); background: transparent; color: var(--ink);
+  font: inherit; padding: 6px 4px; cursor: pointer;
+}
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.seg button:hover:not([aria-pressed="true"]) { background: var(--rule); }
+.seg button:disabled { opacity: 0.45; cursor: default; }
+label.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+label.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.swatch { width: 14px; height: 4px; border-radius: 2px; background: var(--accent); margin-left: auto; }
+.swatch.seam { background: none; border-top: 2px dashed var(--ink-soft); height: 0; border-radius: 0; }
+button.plain {
+  border: 1px solid var(--rule); background: transparent; color: var(--ink); font: inherit;
+  padding: 6px 10px; border-radius: 6px; cursor: pointer; align-self: flex-start;
+}
+button.plain:hover { background: var(--rule); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; }
+dt { color: var(--ink-soft); }
+dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+#ramp { height: 10px; border-radius: 3px; border: 1px solid var(--rule); }
+.ramp-ends { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); margin-top: 4px; }
+.note { font-size: 12px; color: var(--ink-soft); margin: 0; }
+@media (max-width: 720px) {
+  body { flex-direction: column; }
+  #stage { flex: 0 0 58%; }
+  aside { flex: 1 1 auto; border-left: 0; border-top: 1px solid var(--rule); padding: 16px; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="status">Loading terrain…</div>
+  <svg id="north" viewBox="0 0 44 44" aria-label="North arrow" role="img">
+    <g id="north-needle"><path d="M22 5 L28 30 L22 26 L16 30 Z" fill="currentColor"/>
+    <text x="22" y="42" text-anchor="middle" font-family="Archivo Narrow, sans-serif" font-weight="700" font-size="11" fill="currentColor">N</text></g>
+  </svg>
+  <div id="hint">Drag to rotate · scroll to zoom · right-drag to pan</div>
+</div>
+<aside>
+  <header>
+    <h1>Kirkwood Ave Terrain Model</h1>
+    <p class="sub">Wilton, Wisconsin. The four print tiles shown assembled.</p>
+  </header>
+
+  <section>
+    <h2>View</h2>
+    <div class="group">
+      <div>
+        <div class="label">Surface colour</div>
+        <div class="seg" id="seg-colour">
+          <button type="button" id="colour-aerial" data-v="aerial" aria-pressed="true">Aerial</button>
+          <button type="button" id="colour-elev" data-v="elev" aria-pressed="false">Elevation</button>
+          <button type="button" id="colour-plain" data-v="plain" aria-pressed="false">As printed</button>
+        </div>
+      </div>
+      <div>
+        <div class="label">Vertical exaggeration</div>
+        <div class="seg" id="seg-exag">
+          <button type="button" id="exag-1" data-v="1" aria-pressed="false">1×</button>
+          <button type="button" id="exag-15" data-v="1.5" aria-pressed="true">1.5×</button>
+          <button type="button" id="exag-2" data-v="2" aria-pressed="false">2×</button>
+          <button type="button" id="exag-3" data-v="3" aria-pressed="false">3×</button>
+        </div>
+      </div>
+      <label class="check" for="show-line"><input type="checkbox" id="show-line" checked> Property line <span class="swatch"></span></label>
+      <label class="check" for="show-seams"><input type="checkbox" id="show-seams"> Tile seams <span class="swatch seam"></span></label>
+      <button type="button" class="plain" id="reset">Reset view</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Elevation</h2>
+    <div id="ramp"></div>
+    <div class="ramp-ends"><span id="elev-lo"></span><span id="elev-hi"></span></div>
+  </section>
+
+  <section>
+    <h2>Model</h2>
+    <dl>
+      <dt>Assembled size</dt><dd id="d-size">–</dd>
+      <dt>Height</dt><dd id="d-height">–</dd>
+      <dt>Scale</dt><dd id="d-scale">–</dd>
+      <dt>Ground covered</dt><dd id="d-ground">–</dd>
+      <dt>Relief</dt><dd id="d-relief">–</dd>
+      <dt>Tiles</dt><dd>2 × 2</dd>
+    </dl>
+  </section>
+
+  <p class="note" id="exag-note">The STL files are built at 1.5×.</p>
+  <p class="note">Bare-earth lidar from USGS 3DEP, shown here on a 2 m grid. The print files use the full 1 m grid. Parcel outline from Wisconsin statewide parcel records.</p>
+  <p class="note" id="aerial-note">Aerial photo: USDA NAIP orthoimagery via USGS, The National Map.</p>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var statusEl = document.getElementById('status');
+  function fail(msg) { statusEl.textContent = msg; statusEl.style.display = 'flex'; }
+
+  if (!window.THREE || !THREE.OrbitControls) { fail('The 3D library did not load. Reload the page to try again.'); return; }
+
+  var RAMP = [[0.00, 0x3d6a52], [0.22, 0x7fa068], [0.48, 0xd6c98f], [0.72, 0xb48a5c], [1.00, 0xf3eee4]];
+  var PLAIN = new THREE.Color(0xb9bdb6), SIDE = new THREE.Color(0x8d938c);
+  var state = { colour: 'aerial', exag: 1.5, line: true, seams: false };
+  var D, renderer, scene, camera, controls, mesh, skirt, seams, lineMask, home, aerialImg, aerialCanvas, aerialTex;
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function rampColour(t, out) {
+    for (var i = 1; i < RAMP.length; i++) {
+      if (t <= RAMP[i][0]) {
+        var a = RAMP[i - 1], b = RAMP[i], k = (t - a[0]) / (b[0] - a[0]);
+        return out.setHex(a[1]).lerp(new THREE.Color(b[1]), k);
+      }
+    }
+    return out.setHex(RAMP[RAMP.length - 1][1]);
+  }
+  function zAt(r, c) {
+    var z = D.base_mm + D.rows[r][c] * D.unit_mm * (state.exag / D.exag);
+    if (state.line && lineMask[r * D.nx + c]) z += D.line_mm;
+    return z;
+  }
+  function xAt(c) { return (c - (D.nx - 1) / 2) * D.cell_mm; }
+  function yAt(r) { return ((D.ny - 1) / 2 - r) * D.cell_mm; }
+
+  function buildTop() {
+    var nx = D.nx, ny = D.ny, pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3);
+    var idx = new Uint32Array((nx - 1) * (ny - 1) * 6), k = 0, uv = new Float32Array(nx * ny * 2);
+    for (var rr = 0, u = 0; rr < ny; rr++) for (var cc = 0; cc < nx; cc++) { uv[u++] = (cc + 0.5) / nx; uv[u++] = 1 - (rr + 0.5) / ny; }
+    for (var r = 0; r < ny - 1; r++) for (var c = 0; c < nx - 1; c++) {
+      var a = r * nx + c, b = a + 1, d0 = a + nx, e = d0 + 1;
+      idx[k++] = a; idx[k++] = d0; idx[k++] = b; idx[k++] = b; idx[k++] = d0; idx[k++] = e;
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }));
+    scene.add(mesh);
+  }
+
+  function perimeter() {
+    var nx = D.nx, ny = D.ny, p = [], i;
+    for (i = 0; i < nx - 1; i++) p.push([ny - 1, i]);
+    for (i = ny - 1; i > 0; i--) p.push([i, nx - 1]);
+    for (i = nx - 1; i > 0; i--) p.push([0, i]);
+    for (i = 0; i < ny - 1; i++) p.push([i, 0]);
+    return p;
+  }
+
+  function refresh() {
+    var nx = D.nx, ny = D.ny, hmax = 0, r, c, i;
+    for (r = 0; r < ny; r++) for (c = 0; c < nx; c++) if (D.rows[r][c] > hmax) hmax = D.rows[r][c];
+    var pos = mesh.geometry.attributes.position.array, col = mesh.geometry.attributes.color.array;
+    var tmp = new THREE.Color(), accent = new THREE.Color(css('--accent') || '#c2410c'), zmax = 0;
+    var useMap = state.colour === 'aerial' && !!aerialTex;
+    if (useMap) {
+      var ctx = aerialCanvas.getContext('2d'), W = aerialCanvas.width, H = aerialCanvas.height;
+      ctx.drawImage(aerialImg, 0, 0, W, H);
+      if (state.line) {
+        ctx.fillStyle = '#ff7a2e';
+        D.line.forEach(function (run) { ctx.fillRect(run[1] / nx * W, run[0] / ny * H, (run[2] - run[1] + 1) / nx * W, H / ny); });
+      }
+      aerialTex.needsUpdate = true;
+    }
+    var wantMap = useMap ? aerialTex : null;
+    if (mesh.material.map !== wantMap) { mesh.material.map = wantMap; mesh.material.needsUpdate = true; }
+    for (r = 0, i = 0; r < ny; r++) for (c = 0; c < nx; c++, i += 3) {
+      var z = zAt(r, c);
+      if (z > zmax) zmax = z;
+      pos[i] = xAt(c); pos[i + 1] = yAt(r); pos[i + 2] = z;
+      if (useMap) tmp.setRGB(1, 1, 1);
+      else if (state.line && lineMask[r * nx + c]) tmp.copy(accent);
+      else if (state.colour === 'elev') rampColour(D.rows[r][c] / hmax, tmp);
+      else tmp.copy(PLAIN);
+      col[i] = tmp.r; col[i + 1] = tmp.g; col[i + 2] = tmp.b;
+    }
+    mesh.geometry.attributes.position.needsUpdate = true;
+    mesh.geometry.attributes.color.needsUpdate = true;
+    mesh.geometry.computeVertexNormals();
+    mesh.geometry.computeBoundingSphere();
+
+    // side walls and underside
+    if (skirt) { scene.remove(skirt); skirt.geometry.dispose(); }
+    var loop = perimeter(), n = loop.length, v = [];
+    for (i = 0; i < n; i++) {
+      var p = loop[i], q = loop[(i + 1) % n];
+      var x0 = xAt(p[1]), y0 = yAt(p[0]), z0 = zAt(p[0], p[1]), x1 = xAt(q[1]), y1 = yAt(q[0]), z1 = zAt(q[0], q[1]);
+      v.push(x0, y0, z0, x0, y0, 0, x1, y1, 0, x0, y0, z0, x1, y1, 0, x1, y1, z1);
+    }
+    var hw = xAt(nx - 1), hh = yAt(0);
+    v.push(-hw, -hh, 0, -hw, hh, 0, hw, hh, 0, -hw, -hh, 0, hw, hh, 0, hw, -hh, 0);
+    var sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    sg.computeVertexNormals();
+    skirt = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: state.colour === 'plain' ? SIDE.getHex() : 0x6f6659, roughness: 1, flatShading: true }));
+    scene.add(skirt);
+
+    // tile seams, draped just above the surface
+    if (seams) { scene.remove(seams); seams.geometry.dispose(); }
+    if (state.seams) {
+      var mc = Math.round((nx - 1) / 2), mr = Math.round((ny - 1) / 2), s = [], lift = 0.25;
+      for (r = 0; r < ny - 1; r++) s.push(xAt(mc), yAt(r), zAt(r, mc) + lift, xAt(mc), yAt(r + 1), zAt(r + 1, mc) + lift);
+      for (c = 0; c < nx - 1; c++) s.push(xAt(c), yAt(mr), zAt(mr, c) + lift, xAt(c + 1), yAt(mr), zAt(mr, c + 1) + lift);
+      var lg = new THREE.BufferGeometry();
+      lg.setAttribute('position', new THREE.Float32BufferAttribute(s, 3));
+      seams = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x111111 }));
+      scene.add(seams);
+    } else seams = null;
+
+    document.getElementById('d-height').textContent = zmax.toFixed(1) + ' mm';
+    document.getElementById('exag-note').textContent = state.exag === D.exag
+      ? 'The STL files are built at ' + D.exag + '×.'
+      : 'Preview only. The STL files are built at ' + D.exag + '×.';
+    render();
+  }
+
+  function render() {
+    if (!renderer) return;
+    var az = controls.getAzimuthalAngle();
+    document.getElementById('north-needle').setAttribute('transform', 'rotate(' + (az * 180 / Math.PI).toFixed(1) + ' 22 22)');
+    renderer.render(scene, camera);
+  }
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    render();
+  }
+  function applyTheme() { scene.background = new THREE.Color(css('--canvas') || '#dfe4dc'); if (mesh) refresh(); }
+
+  function seg(id, key, parse) {
+    var box = document.getElementById(id);
+    box.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'); if (!b) return;
+      Array.prototype.forEach.call(box.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      state[key] = parse(b.dataset.v); refresh();
+    });
+  }
+
+  function start(data) {
+    D = data;
+    lineMask = new Uint8Array(D.nx * D.ny);
+    D.line.forEach(function (run) { for (var c = run[1]; c <= run[2]; c++) lineMask[run[0] * D.nx + c] = 1; });
+
+    try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+    catch (e) { fail('This browser could not start WebGL, so the 3D view is unavailable.'); return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(35, 1, 5, 5000);
+    camera.up.set(0, 0, 1);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6f66, 0.55));
+    var sun = new THREE.DirectionalLight(0xffffff, 0.95);
+    sun.position.set(-300, 260, 330);          // lit from the north-west, as on a shaded relief map
+    scene.add(sun);
+
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.minDistance = 60; controls.maxDistance = 1800;
+    home = { pos: new THREE.Vector3(310, -650, 450), target: new THREE.Vector3(0, 0, 15) };
+    camera.position.copy(home.pos); controls.target.copy(home.target); controls.update();
+    controls.addEventListener('change', render);
+
+    var w = (D.nx - 1) * D.cell_mm, h = (D.ny - 1) * D.cell_mm, ft = 3.28084;
+    document.getElementById('d-size').textContent = w.toFixed(0) + ' × ' + h.toFixed(0) + ' mm';
+    document.getElementById('d-scale').textContent = '1:' + (Math.round(1000 / D.mm_per_m / 10) * 10).toLocaleString('en-US');
+    document.getElementById('d-ground').textContent = D.ground_w_m.toLocaleString('en-US') + ' × ' + D.ground_h_m.toLocaleString('en-US') + ' m';
+    document.getElementById('d-relief').textContent = Math.round((D.elev_max_m - D.elev_min_m) * ft) + ' ft';
+    document.getElementById('elev-lo').textContent = Math.round(D.elev_min_m * ft).toLocaleString('en-US') + ' ft';
+    document.getElementById('elev-hi').textContent = Math.round(D.elev_max_m * ft).toLocaleString('en-US') + ' ft';
+    document.getElementById('ramp').style.background = 'linear-gradient(90deg,' + RAMP.map(function (s) {
+      return '#' + ('00000' + s[1].toString(16)).slice(-6) + ' ' + (s[0] * 100) + '%'; }).join(',') + ')';
+
+    buildTop();
+    applyTheme();
+    aerialImg = new Image();
+    aerialImg.onload = function () {
+      aerialCanvas = document.createElement('canvas');
+      aerialCanvas.width = aerialImg.naturalWidth; aerialCanvas.height = aerialImg.naturalHeight;
+      aerialTex = new THREE.CanvasTexture(aerialCanvas);
+      aerialTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      refresh();
+    };
+    aerialImg.onerror = function () {
+      document.getElementById('colour-aerial').disabled = true;
+      document.getElementById('aerial-note').textContent = 'The aerial photo could not be loaded.';
+    };
+    aerialImg.src = 'aerial.jpg';
+    statusEl.style.display = 'none';
+
+    seg('seg-colour', 'colour', String);
+    seg('seg-exag', 'exag', parseFloat);
+    document.getElementById('show-line').addEventListener('change', function (e) { state.line = e.target.checked; refresh(); });
+    document.getElementById('show-seams').addEventListener('change', function (e) { state.seams = e.target.checked; refresh(); });
+    document.getElementById('reset').addEventListener('click', function () {
+      camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); render();
+    });
+    new ResizeObserver(resize).observe(stage);
+    new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', applyTheme);
+    }
+    resize();
+  }
+
+  fetch('terrain.json').then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(start).catch(function (e) {
+    fail('The terrain data could not be loaded (' + e.message + '). Reload the page to try again.');
+  });
+})();
+</script>
+</body>
+</html>
