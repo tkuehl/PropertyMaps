@@ -136,6 +136,7 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
         </div>
       </div>
       <label class="check" for="show-line"><input type="checkbox" id="show-line" checked> Property line <span class="swatch"></span></label>
+      <label class="check" for="dim-outside"><input type="checkbox" id="dim-outside" checked> Dim land outside the property</label>
       <button type="button" class="plain" id="reset">Reset view</button>
     </div>
   </section>
@@ -173,8 +174,8 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
 
   var RAMP = [[0.00, 0x3d6a52], [0.22, 0x7fa068], [0.48, 0xd6c98f], [0.72, 0xb48a5c], [1.00, 0xf3eee4]];
   var PLAIN = new THREE.Color(0xb9bdb6), SIDE = new THREE.Color(0x8d938c);
-  var state = { colour: 'aerial', exag: 1.5, line: true, seams: false };
-  var D, renderer, scene, camera, controls, mesh, skirt, seams, lineMask, home, aerialImg, aerialCanvas, aerialTex;
+  var state = { colour: 'aerial', exag: 1.5, line: true, seams: false, dim: true };
+  var D, renderer, scene, camera, controls, mesh, skirt, seams, lineMask, outMask, home, aerialImg, aerialCanvas, aerialTex;
 
   function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   function rampColour(t, out) {
@@ -229,6 +230,10 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     if (useMap) {
       var ctx = aerialCanvas.getContext('2d'), W = aerialCanvas.width, H = aerialCanvas.height;
       ctx.drawImage(aerialImg, 0, 0, W, H);
+      if (state.dim) {
+        ctx.fillStyle = 'rgba(8, 14, 12, 0.36)';
+        D.outside.forEach(function (run) { ctx.fillRect(run[1] / nx * W, run[0] / ny * H, (run[2] - run[1] + 1) / nx * W, H / ny); });
+      }
       if (state.line) {
         ctx.fillStyle = '#ff7a2e';
         D.line.forEach(function (run) { ctx.fillRect(run[1] / nx * W, run[0] / ny * H, (run[2] - run[1] + 1) / nx * W, H / ny); });
@@ -245,6 +250,7 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
       else if (state.line && lineMask[r * nx + c]) tmp.copy(accent);
       else if (state.colour === 'elev') rampColour(D.rows[r][c] / hmax, tmp);
       else tmp.copy(PLAIN);
+      if (!useMap && state.dim && outMask[r * nx + c] && !(state.line && lineMask[r * nx + c])) tmp.multiplyScalar(0.68);
       col[i] = tmp.r; col[i + 1] = tmp.g; col[i + 2] = tmp.b;
     }
     mesh.geometry.attributes.position.needsUpdate = true;
@@ -311,6 +317,9 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     D = data;
     lineMask = new Uint8Array(D.nx * D.ny);
     D.line.forEach(function (run) { for (var c = run[1]; c <= run[2]; c++) lineMask[run[0] * D.nx + c] = 1; });
+    outMask = new Uint8Array(D.nx * D.ny);
+    D.outside = D.outside || [];
+    D.outside.forEach(function (run) { for (var c = run[1]; c <= run[2]; c++) outMask[run[0] * D.nx + c] = 1; });
 
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
     catch (e) { fail('This browser could not start WebGL, so the 3D view is unavailable.'); return; }
@@ -333,7 +342,9 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     controls.addEventListener('change', render);
 
     var ft = 3.28084, mile = 1609.344;
-    document.getElementById('d-ground').textContent = (D.ground_w_m / mile).toFixed(2) + ' × ' + (D.ground_h_m / mile).toFixed(2) + ' mi';
+    document.getElementById('d-ground').textContent = D.ground_w_m < mile / 2
+      ? Math.round(D.ground_w_m * ft).toLocaleString('en-US') + ' × ' + Math.round(D.ground_h_m * ft).toLocaleString('en-US') + ' ft'
+      : (D.ground_w_m / mile).toFixed(2) + ' × ' + (D.ground_h_m / mile).toFixed(2) + ' mi';
     document.getElementById('d-lo').textContent = Math.round(D.elev_min_m * ft).toLocaleString('en-US') + ' ft';
     document.getElementById('d-hi').textContent = Math.round(D.elev_max_m * ft).toLocaleString('en-US') + ' ft';
     var gridFt = D.ground_w_m / D.nx * ft;
@@ -364,6 +375,7 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     seg('seg-colour', 'colour', String);
     seg('seg-exag', 'exag', parseFloat);
     document.getElementById('show-line').addEventListener('change', function (e) { state.line = e.target.checked; refresh(); });
+    document.getElementById('dim-outside').addEventListener('change', function (e) { state.dim = e.target.checked; refresh(); });
     document.getElementById('reset').addEventListener('click', function () {
       camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); render();
     });
