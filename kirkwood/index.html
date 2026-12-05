@@ -113,7 +113,7 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
 <aside>
   <header>
     <h1>Kirkwood Ave Terrain Model</h1>
-    <p class="sub">Wilton, Wisconsin. The four print tiles shown assembled.</p>
+    <p class="sub">Wilton, Wisconsin.</p>
   </header>
 
   <section>
@@ -124,7 +124,6 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
         <div class="seg" id="seg-colour">
           <button type="button" id="colour-aerial" data-v="aerial" aria-pressed="true">Aerial</button>
           <button type="button" id="colour-elev" data-v="elev" aria-pressed="false">Elevation</button>
-          <button type="button" id="colour-plain" data-v="plain" aria-pressed="false">As printed</button>
         </div>
       </div>
       <div>
@@ -137,7 +136,6 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
         </div>
       </div>
       <label class="check" for="show-line"><input type="checkbox" id="show-line" checked> Property line <span class="swatch"></span></label>
-      <label class="check" for="show-seams"><input type="checkbox" id="show-seams"> Tile seams <span class="swatch seam"></span></label>
       <button type="button" class="plain" id="reset">Reset view</button>
     </div>
   </section>
@@ -149,19 +147,17 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
   </section>
 
   <section>
-    <h2>Model</h2>
+    <h2>Terrain</h2>
     <dl>
-      <dt>Assembled size</dt><dd id="d-size">–</dd>
-      <dt>Height</dt><dd id="d-height">–</dd>
-      <dt>Scale</dt><dd id="d-scale">–</dd>
-      <dt>Ground covered</dt><dd id="d-ground">–</dd>
+      <dt>Property</dt><dd>112 acres</dd>
+      <dt>Area shown</dt><dd id="d-ground">–</dd>
+      <dt>Lowest point</dt><dd id="d-lo">–</dd>
+      <dt>Highest point</dt><dd id="d-hi">–</dd>
       <dt>Relief</dt><dd id="d-relief">–</dd>
-      <dt>Tiles</dt><dd>2 × 2</dd>
     </dl>
   </section>
 
-  <p class="note" id="exag-note">The STL files are built at 1.5×.</p>
-  <p class="note">Bare-earth lidar from USGS 3DEP, shown here on a 2 m grid. The print files use the full 1 m grid. Parcel outline from Wisconsin statewide parcel records.</p>
+  <p class="note">Bare-earth lidar from USGS 3DEP, shown on a <span id="d-grid"></span> grid. Parcel outline from Wisconsin statewide parcel records.</p>
   <p class="note" id="aerial-note">Aerial photo: USDA NAIP orthoimagery via USGS, The National Map.</p>
 </aside>
 
@@ -284,10 +280,6 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
       scene.add(seams);
     } else seams = null;
 
-    document.getElementById('d-height').textContent = zmax.toFixed(1) + ' mm';
-    document.getElementById('exag-note').textContent = state.exag === D.exag
-      ? 'The STL files are built at ' + D.exag + '×.'
-      : 'Preview only. The STL files are built at ' + D.exag + '×.';
     render();
   }
 
@@ -340,10 +332,12 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     camera.position.copy(home.pos); controls.target.copy(home.target); controls.update();
     controls.addEventListener('change', render);
 
-    var w = (D.nx - 1) * D.cell_mm, h = (D.ny - 1) * D.cell_mm, ft = 3.28084;
-    document.getElementById('d-size').textContent = w.toFixed(0) + ' × ' + h.toFixed(0) + ' mm';
-    document.getElementById('d-scale').textContent = '1:' + (Math.round(1000 / D.mm_per_m / 10) * 10).toLocaleString('en-US');
-    document.getElementById('d-ground').textContent = D.ground_w_m.toLocaleString('en-US') + ' × ' + D.ground_h_m.toLocaleString('en-US') + ' m';
+    var ft = 3.28084, mile = 1609.344;
+    document.getElementById('d-ground').textContent = (D.ground_w_m / mile).toFixed(2) + ' × ' + (D.ground_h_m / mile).toFixed(2) + ' mi';
+    document.getElementById('d-lo').textContent = Math.round(D.elev_min_m * ft).toLocaleString('en-US') + ' ft';
+    document.getElementById('d-hi').textContent = Math.round(D.elev_max_m * ft).toLocaleString('en-US') + ' ft';
+    var gridFt = D.ground_w_m / D.nx * ft;
+    document.getElementById('d-grid').textContent = (gridFt < 10 ? gridFt.toFixed(1) : Math.round(gridFt)) + ' ft';
     document.getElementById('d-relief').textContent = Math.round((D.elev_max_m - D.elev_min_m) * ft) + ' ft';
     document.getElementById('elev-lo').textContent = Math.round(D.elev_min_m * ft).toLocaleString('en-US') + ' ft';
     document.getElementById('elev-hi').textContent = Math.round(D.elev_max_m * ft).toLocaleString('en-US') + ' ft';
@@ -370,7 +364,6 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     seg('seg-colour', 'colour', String);
     seg('seg-exag', 'exag', parseFloat);
     document.getElementById('show-line').addEventListener('change', function (e) { state.line = e.target.checked; refresh(); });
-    document.getElementById('show-seams').addEventListener('change', function (e) { state.seams = e.target.checked; refresh(); });
     document.getElementById('reset').addEventListener('click', function () {
       camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); render();
     });
