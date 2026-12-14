@@ -158,7 +158,7 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
         </div>
       </div>
       <label class="check" for="show-line"><input type="checkbox" id="show-line" checked> Property line <span class="swatch"></span></label>
-      <label class="check" for="dim-outside"><input type="checkbox" id="dim-outside" checked> Dim land outside the property</label>
+      <label class="check" for="dim-outside"><input type="checkbox" id="dim-outside"> Dim land outside the property</label>
       <button type="button" class="plain" id="reset">Reset view</button>
     </div>
   </section>
@@ -217,7 +217,7 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
 
   var RAMP = [[0.00, 0x3d6a52], [0.22, 0x7fa068], [0.48, 0xd6c98f], [0.72, 0xb48a5c], [1.00, 0xf3eee4]];
   var PLAIN = new THREE.Color(0xb9bdb6), SIDE = new THREE.Color(0x8d938c);
-  var state = { colour: 'aerial', exag: 1.5, line: true, seams: false, dim: true };
+  var state = { colour: 'aerial', exag: 1.5, line: true, seams: false, dim: false };
   var D, renderer, scene, camera, controls, mesh, skirt, seams, lineMask, outMask, home, aerialImg, aerialCanvas, aerialTex;
 
   function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
