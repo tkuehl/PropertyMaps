@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: a survey sheet. Full-height 3D view, with a narrow legend column
-   (title block, controls, dimensions) like the margin of a topographic map. */
+/* Layout idea: a survey sheet. Full-screen 3D view; the legend column (title block, controls,
+   dimensions) slides in from the left behind the menu button, like the margin of a topographic map. */
 :root {
   --paper: #eef0ea;
   --panel: #f8f9f5;
@@ -37,25 +37,41 @@ html, body { height: 100%; margin: 0; }
 body {
   background: var(--paper); color: var(--ink);
   font-family: var(--font-body); font-size: 14px; line-height: 1.45;
-  display: flex;
+  overflow: hidden;
 }
-#stage { flex: 1 1 auto; min-width: 0; position: relative; background: var(--canvas); }
+#stage { position: fixed; inset: 0; background: var(--canvas); }
 #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #status {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   padding: 24px; text-align: center; color: var(--ink-soft); pointer-events: none;
 }
 #hint {
-  position: absolute; left: 16px; bottom: 12px; color: var(--ink-soft);
+  position: absolute; left: 16px; right: 16px; bottom: 12px; color: var(--ink-soft);
   font-size: 12px; pointer-events: none;
 }
 #north {
   position: absolute; right: 16px; top: 16px; width: 44px; height: 44px; color: var(--ink);
 }
-aside {
-  flex: 0 0 288px; background: var(--panel); border-left: 1px solid var(--rule);
-  padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto;
+#menu-btn, #menu-close {
+  display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); color: var(--ink);
+  cursor: pointer; padding: 0;
 }
+#menu-btn { position: absolute; left: 16px; top: 16px; z-index: 5; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); }
+#menu-close { width: 36px; height: 36px; border: 0; background: transparent; flex: 0 0 auto; margin: -6px -8px 0 0; }
+#menu-btn:hover, #menu-close:hover { background: var(--rule); }
+#menu-btn svg, #menu-close svg { width: 22px; height: 22px; }
+aside {
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 10; width: min(320px, 88vw);
+  background: var(--panel); border-right: 1px solid var(--rule); box-shadow: 2px 0 16px rgb(0 0 0 / 0.18);
+  padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto;
+  transform: translateX(-100%); visibility: hidden;
+  transition: transform 0.22s ease, visibility 0s linear 0.22s;
+}
+aside.open { transform: none; visibility: visible; transition: transform 0.22s ease; }
+aside header { display: flex; align-items: flex-start; gap: 12px; }
+aside header > div { flex: 1; }
+@media (prefers-reduced-motion: reduce) { aside, aside.open { transition: none; } }
 h1 {
   font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.1;
   margin: 0; text-wrap: balance; letter-spacing: 0.01em;
@@ -95,9 +111,7 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
 .ramp-ends { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); margin-top: 4px; }
 .note { font-size: 12px; color: var(--ink-soft); margin: 0; }
 @media (max-width: 720px) {
-  body { flex-direction: column; }
-  #stage { flex: 0 0 58%; }
-  aside { flex: 1 1 auto; border-left: 0; border-top: 1px solid var(--rule); padding: 16px; }
+  aside { padding: 16px; }
 }
 </style>
 </head>
@@ -109,11 +123,19 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     <text x="22" y="42" text-anchor="middle" font-family="Archivo Narrow, sans-serif" font-weight="700" font-size="11" fill="currentColor">N</text></g>
   </svg>
   <div id="hint">Drag to rotate · scroll to zoom · right-drag to pan</div>
+  <button type="button" id="menu-btn" aria-label="Show settings" aria-controls="panel" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+  </button>
 </div>
-<aside>
+<aside id="panel" aria-label="Settings and terrain details">
   <header>
-    <h1>Kirkwood Ave Terrain Model</h1>
-    <p class="sub">Wilton, Wisconsin.</p>
+    <div>
+      <h1>Kirkwood Ave Terrain Model</h1>
+      <p class="sub">Wilton, Wisconsin.</p>
+    </div>
+    <button type="button" id="menu-close" aria-label="Hide settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
   </header>
 
   <section>
@@ -164,6 +186,27 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// Settings drawer: hamburger opens it; the close button, Escape, or a tap on the map closes it.
+(function () {
+  var panel = document.getElementById('panel');
+  var openBtn = document.getElementById('menu-btn');
+  var closeBtn = document.getElementById('menu-close');
+  function setOpen(open) {
+    panel.classList.toggle('open', open);
+    openBtn.setAttribute('aria-expanded', String(open));
+    if (open) closeBtn.focus(); else if (panel.contains(document.activeElement)) openBtn.focus();
+  }
+  openBtn.addEventListener('click', function () { setOpen(true); });
+  closeBtn.addEventListener('click', function () { setOpen(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && panel.classList.contains('open')) setOpen(false);
+  });
+  document.getElementById('stage').addEventListener('pointerdown', function (e) {
+    if (panel.classList.contains('open') && e.target !== openBtn && !openBtn.contains(e.target)) setOpen(false);
+  });
+})();
+</script>
 <script>
 (function () {
   var stage = document.getElementById('stage');
@@ -295,11 +338,21 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     document.getElementById('north-needle').setAttribute('transform', 'rotate(' + (az * 180 / Math.PI).toFixed(1) + ' 22 22)');
     renderer.render(scene, camera);
   }
+  // The home view is framed for a landscape screen (aspect ~1.05 and wider); on a narrower (portrait phone) screen the
+  // camera backs off so the model's full width still fits.
+  var moved = false;
+  function goHome() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    var k = w && h ? Math.max(1, 1.05 / (w / h)) : 1;
+    camera.position.copy(home.pos).sub(home.target).multiplyScalar(k).add(home.target);
+    controls.target.copy(home.target); controls.update();
+  }
   function resize() {
     var w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (!moved) goHome();
     render();
   }
   function applyTheme() { scene.background = new THREE.Color(css('--canvas') || '#dfe4dc'); if (mesh) refresh(); }
@@ -336,10 +389,11 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.maxPolarAngle = Math.PI * 0.495;
-    controls.minDistance = 60; controls.maxDistance = 1800;
+    controls.minDistance = 60; controls.maxDistance = 2600;
     home = { pos: new THREE.Vector3(310, -650, 450), target: new THREE.Vector3(0, 0, 15) };
-    camera.position.copy(home.pos); controls.target.copy(home.target); controls.update();
+    goHome();
     controls.addEventListener('change', render);
+    controls.addEventListener('start', function () { moved = true; });
 
     var ft = 3.28084, mile = 1609.344;
     document.getElementById('d-ground').textContent = D.ground_w_m < mile / 2
@@ -377,7 +431,7 @@ dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13p
     document.getElementById('show-line').addEventListener('change', function (e) { state.line = e.target.checked; refresh(); });
     document.getElementById('dim-outside').addEventListener('change', function (e) { state.dim = e.target.checked; refresh(); });
     document.getElementById('reset').addEventListener('click', function () {
-      camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); render();
+      moved = false; goHome(); render();
     });
     new ResizeObserver(resize).observe(stage);
     new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
